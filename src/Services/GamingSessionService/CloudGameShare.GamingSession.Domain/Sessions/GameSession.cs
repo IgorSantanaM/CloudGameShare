@@ -1,36 +1,84 @@
+﻿using CloudGameShare.Domain.Core.Models;
+using CloudGameShare.GamingSession.Domain.Sessions.Events;
+
 namespace CloudGameShare.GamingSession.Domain.Sessions;
 
-public sealed record GameSession(
-    Guid Id,
-    string OwnerId,
-    Guid GameId,
-    SessionLaunchSpec LaunchSpec,
-    DateTime CreatedAtUtc,
-    DateTime ProvisionByUtc,
-    DateTime ExpiresAtUtc)
+public sealed class GameSession : Entity<Guid>
 {
-    public SessionStatus Status { get; init; } = SessionStatus.Pending;
-    public DateTime? NextActionAtUtc { get; init; } = CreatedAtUtc;
-    public DateTime? ReadyAtUtc { get; init; }
-    public DateTime? EndedAtUtc { get; init; }
-    public string? FailureReason { get; init; }
-    public string? LeaseId { get; init; }
-    public DateTime? LeaseUntilUtc { get; init; }
+    public string OwnerId { get; private set; }
+    public Guid GameId { get; private set; }
+    public SessionLaunchSpec LaunchSpec { get; private set; }
+    public DateTime CreatedAtUtc { get; private set; }
+    public DateTime ProvisionByUtc { get; private set; }
+    public DateTime ExpiresAtUtc { get; private set; }
+    public SessionStatus Status { get; private set; } = SessionStatus.Pending;
+    public DateTime? ReadyAtUtc { get; private set; }
+    public DateTime? EndedAtUtc { get; private set; }
+    public string? FailureReason { get; private set; }
+    public string? LeaseId { get; private set; }
+    public DateTime? LeaseUntilUtc { get; private set; }
+    public DateTime? NextActionAtUtc { get; private set; }
+
+    public GameSession(Guid id, string ownerId, Guid gameId, SessionLaunchSpec launchSpec, DateTime createdAtUtc,
+        DateTime provisionByUtc, DateTime expiresAtUtc)
+    {
+        Id = id;
+        OwnerId = ownerId;
+        GameId = gameId;
+        LaunchSpec = launchSpec;
+        CreatedAtUtc = createdAtUtc;
+        ProvisionByUtc = provisionByUtc;
+        ExpiresAtUtc = expiresAtUtc;
+        NextActionAtUtc = createdAtUtc;
+    }
+
+    public void SetNextActionAtUtc(DateTime? nextActionAtUtc)
+        => NextActionAtUtc = nextActionAtUtc;
+
+    public void ReleaseLease()
+    {
+        LeaseId = null;
+        LeaseUntilUtc = null;
+    }
 
     public GameSession Schedule(SessionStatus status, DateTime nextActionAtUtc, DateTime now)
-        => this with
-        {
-            Status = status,
-            NextActionAtUtc = nextActionAtUtc,
-            ReadyAtUtc = status == SessionStatus.Ready ? ReadyAtUtc ?? now : ReadyAtUtc
-        };
+    {
+        Status = status;
+        NextActionAtUtc = nextActionAtUtc;
+        if (status == SessionStatus.Ready)
+            ReadyAtUtc ??= now;
+
+        var @event = new GameSessionScheduled(Id, OwnerId, GameId, LaunchSpec, CreatedAtUtc, ProvisionByUtc, ExpiresAtUtc, status);
+        AddDomainEvent(@event);
+
+        return this;
+    }
 
     public GameSession Finish(DateTime now, string? failureReason = null)
-        => this with
-        {
-            Status = failureReason is null ? SessionStatus.Ended : SessionStatus.Failed,
-            EndedAtUtc = now,
-            FailureReason = failureReason,
-            NextActionAtUtc = now
-        };
+    {
+        EndedAtUtc = now;
+        FailureReason = failureReason;
+        NextActionAtUtc = null;
+
+        if (failureReason is null)
+            SessionEnded(now);
+        else
+            SessionFailed(now, failureReason);
+
+        return this;
+    }
+
+    private void SessionEnded(DateTime now)
+    {
+        Status = SessionStatus.Ended;
+        var @event = new GameSessionEnded(Id, OwnerId, GameId, LaunchSpec, CreatedAtUtc, ProvisionByUtc, ExpiresAtUtc, Status, ReadyAtUtc, EndedAtUtc, FailureReason, LeaseId, LeaseUntilUtc);
+        AddDomainEvent(@event);
+    }
+
+    private void SessionFailed(DateTime now, string failureReason)
+    {
+        Status = SessionStatus.Failed;
+        var @event = new GameSessionFailed(Id, OwnerId, GameId, LaunchSpec, CreatedAtUtc, ProvisionByUtc, ExpiresAtUtc, Status, ReadyAtUtc, EndedAtUtc, FailureReason, LeaseId, LeaseUntilUtc);
+        AddDomainEvent(@event);
+    }
 }

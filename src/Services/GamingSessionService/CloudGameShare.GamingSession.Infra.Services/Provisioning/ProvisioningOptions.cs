@@ -10,7 +10,7 @@ internal sealed class ProvisioningOptions
     public string Namespace { get; set; } = "default";
     public string? KubeContext { get; set; }
     public string? KubeConfigPath { get; set; }
-    public string GpuResourceName { get; set; } = "nvidia.com/gpu";
+    public string GpuResourceName { get; set; } = "nvidia.com/gpu.shared";
     public int ReadinessPort { get; set; } = 8081;
     public string ReadinessPath { get; set; } = "/ready";
     public string? PlayerStorageClass { get; set; }
