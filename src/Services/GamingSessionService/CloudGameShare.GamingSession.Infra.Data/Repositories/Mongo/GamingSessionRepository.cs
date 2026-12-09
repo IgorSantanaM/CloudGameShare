@@ -1,4 +1,4 @@
-using CloudGameShare.GamingSession.Domain.Sessions;
+﻿using CloudGameShare.GamingSession.Domain.Sessions;
 using MongoDB.Driver;
 
 namespace CloudGameShare.GamingSession.Infra.Data.Repositories.Mongo;
@@ -47,9 +47,10 @@ internal sealed class GamingSessionRepository(IMongoCollection<GameSession> sess
     public Task CompleteClaimAsync(GameSession session, CancellationToken cancellationToken)
     {
         var leaseId = session.LeaseId ?? throw new InvalidOperationException("The session has no provisioning lease.");
+        session.ReleaseLease();
         return sessions.ReplaceOneAsync(
             current => current.Id == session.Id && current.LeaseId == leaseId,
-            session with { LeaseId = null, LeaseUntilUtc = null },
+            session,
             cancellationToken: cancellationToken);
     }
 }

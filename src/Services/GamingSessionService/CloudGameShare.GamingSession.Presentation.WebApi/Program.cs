@@ -19,7 +19,8 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddSessionAuthentication(builder.Configuration, builder.Environment)
     .AddGamingSessionApplication()
     .AddGamingSessionData(builder.Configuration)
-    .AddGamingSessionServices(builder.Configuration);
+    .AddGamingSessionServices(builder.Configuration)
+    .AddMassTransitConfiguration(builder.Configuration);
 
 var app = builder.Build();
 if (app.Environment.IsDevelopment())

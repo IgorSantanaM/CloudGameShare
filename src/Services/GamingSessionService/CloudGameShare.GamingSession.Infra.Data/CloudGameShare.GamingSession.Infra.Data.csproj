@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -6,7 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="MassTransit.RabbitMQ" Version="9.3.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="MongoDB.Driver" Version="3.13.0" />
     <ProjectReference Include="../CloudGameShare.GamingSession.Domain/CloudGameShare.GamingSession.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\CloudGameShare.BuildingBlocks.Domain\CloudGameShare.BuildingBlocks.Domain.csproj" />
   </ItemGroup>
 </Project>
