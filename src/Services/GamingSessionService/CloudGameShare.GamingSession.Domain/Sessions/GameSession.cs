@@ -1,4 +1,5 @@
-﻿using CloudGameShare.Domain.Core.Models;
+﻿using CloudGameShare.BuildingBlocks.Domain.Exceptions;
+using CloudGameShare.Domain.Core.Models;
 using CloudGameShare.GamingSession.Domain.Sessions.Events;
 
 namespace CloudGameShare.GamingSession.Domain.Sessions;
@@ -19,10 +20,27 @@ public sealed class GameSession : Entity<Guid>
     public DateTime? LeaseUntilUtc { get; private set; }
     public DateTime? NextActionAtUtc { get; private set; }
 
-    public GameSession(Guid id, string ownerId, Guid gameId, SessionLaunchSpec launchSpec, DateTime createdAtUtc,
+    public GameSession(string ownerId, Guid gameId, SessionLaunchSpec launchSpec, DateTime createdAtUtc,
         DateTime provisionByUtc, DateTime expiresAtUtc)
     {
-        Id = id;
+        if(string.IsNullOrEmpty(ownerId)) 
+            throw new DomainException("Owner ID cannot be null.");
+
+        if(gameId == Guid.Empty)
+            throw new DomainException("Game ID cannot be empty.");
+
+        if(launchSpec is null)
+            throw new DomainException("Launch specification cannot be null.");
+
+        if(createdAtUtc == default)
+            throw new DomainException("CreatedAtUtc cannot be default.");
+
+        if(provisionByUtc == default)
+            throw new DomainException("ProvisionByUtc cannot be default.");
+
+        if(expiresAtUtc == default)
+            throw new DomainException("ExpiresAtUtc cannot be default.");
+
         OwnerId = ownerId;
         GameId = gameId;
         LaunchSpec = launchSpec;
@@ -30,6 +48,10 @@ public sealed class GameSession : Entity<Guid>
         ProvisionByUtc = provisionByUtc;
         ExpiresAtUtc = expiresAtUtc;
         NextActionAtUtc = createdAtUtc;
+
+        var @event = new GameSessionCreated(Id, OwnerId, GameId, LaunchSpec, CreatedAtUtc, ProvisionByUtc, ExpiresAtUtc);
+
+        AddDomainEvent(@event);
     }
 
     public void SetNextActionAtUtc(DateTime? nextActionAtUtc)

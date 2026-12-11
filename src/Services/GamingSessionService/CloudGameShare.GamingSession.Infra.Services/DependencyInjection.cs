@@ -9,6 +9,7 @@ using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Driver;
+using StackExchange.Redis;
 
 namespace CloudGameShare.GamingSession.Infra.Services;
 
@@ -34,6 +35,9 @@ public static class DependencyInjection
 
             services.AddSingleton(new SessionSettings(enabled, TimeSpan.FromSeconds(provisioning.TimeoutSeconds),
                 TimeSpan.FromSeconds(provisioning.SessionLifetimeSeconds)));
+
+            services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis")
+                ?? throw new InvalidOperationException("Configure Redis connection string.")));
 
             if (!enabled)
                 return services;

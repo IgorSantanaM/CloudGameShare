@@ -34,11 +34,14 @@ namespace CloudGameShare.GamingSession.Infra.Services.Provisioning
 
         private async Task ProcessAsync(GameSessionCreated message, CancellationToken cancellationToken)
         {
-            GameSession updated = new GameSession(message.Id, message.OwnerId, message.GameId, message.LaunchSpec, message.CreatedAtUtc, message.ProvisionByUtc, message.ExpiresAtUtc);
+            var updatedGameSession = await repository.GetByIdAsync(message.Id, message.OwnerId, cancellationToken);
+
+            if(updatedGameSession is null)
+                throw new ArgumentException("GameSession not found for the provided ID and OwnerId.");
 
             try
             {
-                updated = await AdvanceAsync(updated, cancellationToken);
+                updatedGameSession = await AdvanceAsync(updatedGameSession, cancellationToken);
             }
             catch(Exception ex) when(!cancellationToken.IsCancellationRequested)
             {
