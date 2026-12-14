@@ -3,9 +3,19 @@
     "Docker Compose": {
       "commandName": "DockerCompose",
       "commandVersion": "1.0",
+      "composeLaunchAction": "LaunchBrowser",
+      "composeLaunchServiceName": "cloudgameshare.frontend",
+      "composeLaunchUrl": "http://localhost:3000",
       "serviceActions": {
+        "catalog-postgres": "StartWithoutDebugging",
+        "mongodb-keyfile": "StartWithoutDebugging",
+        "gaming-mongodb": "StartWithoutDebugging",
+        "mongodb-init": "StartWithoutDebugging",
+        "redis": "StartWithoutDebugging",
+        "rabbitmq": "StartWithoutDebugging",
         "cloudgameshare.catalog.presentation.webapi": "StartDebugging",
-        "cloudgameshare.gamingsession.presentation.webapi": "StartDebugging"
+        "cloudgameshare.gamingsession.presentation.webapi": "StartDebugging",
+        "cloudgameshare.frontend": "StartWithoutDebugging"
       }
     }
   }
