@@ -1,0 +1,26 @@
+services:
+  session-tests:
+    image: mcr.microsoft.com/dotnet/sdk:11.0
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - session-test-nuget:/root/.nuget/packages
+    environment:
+      SESSION_TEST_MONGODB: mongodb://root:${MONGO_PASSWORD:-gameshare123}@gaming-mongodb:27017/?authSource=admin&replicaSet=rs0
+      SESSION_TEST_REDIS: redis:6379
+      SESSION_TEST_RABBITMQ: amqp://gameshare:${RABBITMQ_PASSWORD:-gameshare123}@rabbitmq:5672/
+    command: dotnet test tests/CloudGameShare.GamingSession.Tests --nologo -v minimal
+    networks:
+      - cloudgameshare-network
+    depends_on:
+      gaming-mongodb:
+        condition: service_healthy
+      mongodb-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+volumes:
+  session-test-nuget:
+

@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Tests/">
+    <Project Path="tests/CloudGameShare.GamingSession.Tests/CloudGameShare.GamingSession.Tests.csproj" />
+  </Folder>
   <Folder Name="/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/CloudGameShare.BuildingBlocks.Domain/CloudGameShare.BuildingBlocks.Domain.csproj" />
     <Project Path="src/BuildingBlocks/CloudGameShare.BuildingBlocks.Infra/CloudGameShare.BuildingBlocks.Infra.csproj" Id="2f5fd95c-6cec-407c-8355-fb582f2d9991" />

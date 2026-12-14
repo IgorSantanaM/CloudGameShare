@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Driver;
 using StackExchange.Redis;
+using CloudGameShare.GamingSession.Infra.Services.Caching;
 
 namespace CloudGameShare.GamingSession.Infra.Services;
 
@@ -36,8 +37,14 @@ public static class DependencyInjection
             services.AddSingleton(new SessionSettings(enabled, TimeSpan.FromSeconds(provisioning.TimeoutSeconds),
                 TimeSpan.FromSeconds(provisioning.SessionLifetimeSeconds)));
 
-            services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis")
-                ?? throw new InvalidOperationException("Configure Redis connection string.")));
+            services.AddSingleton<IConnectionMultiplexer>(_ =>
+            {
+                var options = ConfigurationOptions.Parse(configuration.GetConnectionString("Redis")
+                    ?? throw new InvalidOperationException("Configure Redis connection string."));
+                options.AbortOnConnectFail = false;
+                return ConnectionMultiplexer.Connect(options);
+            });
+            services.AddSingleton<ISessionCreationCache, RedisSessionCreationCache>();
 
             if (!enabled)
                 return services;
@@ -60,6 +67,8 @@ public static class DependencyInjection
             services.AddSingleton<IKubernetes>(_ => new Kubernetes(CreateKubeConfig(provisioning)));
 
             services.AddSingleton<IKubernetesSessionProvisioner, KubernetesSessionProvisioner>();
+            services.AddScoped<SessionProvisioningProcessor>();
+            services.AddHostedService<SessionProvisioningWorker>();
 
             return services;
         }
@@ -68,6 +77,11 @@ public static class DependencyInjection
         {
             services.AddMassTransit(x =>
             {
+                if (services.Any(service => service.ServiceType == typeof(IKubernetesSessionProvisioner)))
+                    x.AddConsumer<SessionProvisioningConsumer>().Endpoint(endpoint =>
+                        endpoint.Name = configuration["Messaging:ProvisioningQueue"] ?? "gaming-session-provisioning");
+
+                x.AddConfigureEndpointsCallback((context, name, cfg) => cfg.UseMongoDbOutbox(context));
                 x.AddMongoDbOutbox(o =>
                 {
                     o.QueryDelay = TimeSpan.FromSeconds(1);
@@ -90,17 +104,11 @@ public static class DependencyInjection
 
                     cfg.Host(rabbitmqConnection);
 
-                    cfg.UseRawJsonSerializer();
-
                     cfg.UseMessageRetry(r => r.Interval(3, TimeSpan.FromSeconds(5)));
 
                     cfg.ConfigureEndpoints(context);
                 });
 
-                x.AddConfigureEndpointsCallback((context, name, cfg) =>
-                {
-                    cfg.UseMongoDbOutbox(context);
-                });
             });
 
             return services;
