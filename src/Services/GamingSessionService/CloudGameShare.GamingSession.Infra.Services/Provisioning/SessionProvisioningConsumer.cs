@@ -12,6 +12,7 @@ public sealed class SessionProvisioningConsumer(
     {
         var session = await repository.ClaimAsync(context.Message.Id, context.Message.OwnerId,
             timeProvider.GetUtcNow().UtcDateTime, SessionProvisioningProcessor.LeaseDuration, context.CancellationToken);
+
         if (session is not null)
             await processor.ProcessAsync(session, context.CancellationToken);
     }

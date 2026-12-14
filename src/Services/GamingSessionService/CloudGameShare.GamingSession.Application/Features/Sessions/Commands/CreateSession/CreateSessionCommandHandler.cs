@@ -43,8 +43,9 @@ public sealed class CreateSessionCommandHandler(
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        var session = new GameSession(request.OwnerId, request.GameId, launchSpec, now,
-            now.Add(settings.ProvisioningTimeout), now.Add(settings.SessionLifetime), id);
+        var session = new GameSession(id, request.OwnerId, request.GameId, launchSpec, now,
+            now.Add(settings.ProvisioningTimeout), now.Add(settings.SessionLifetime));
+
         var saved = await repository.AddAsync(session, cancellationToken);
         var result = CheckRequest(SessionStatusDto.From(saved), request);
         if (request.IdempotencyKey.HasValue)

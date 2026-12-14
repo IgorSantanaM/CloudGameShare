@@ -26,8 +26,8 @@ public sealed class GameSession : Entity<Guid>
         LaunchSpec = null!;
     }
 
-    public GameSession(string ownerId, Guid gameId, SessionLaunchSpec launchSpec, DateTime createdAtUtc,
-        DateTime provisionByUtc, DateTime expiresAtUtc, Guid? id = null)
+    public GameSession(Guid? id,  string ownerId, Guid gameId, SessionLaunchSpec launchSpec, DateTime createdAtUtc,
+        DateTime provisionByUtc, DateTime expiresAtUtc)
     {
         if(string.IsNullOrEmpty(ownerId)) 
             throw new DomainException("Owner ID cannot be null.");

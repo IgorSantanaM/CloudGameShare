@@ -68,7 +68,6 @@ public static class DependencyInjection
 
             services.AddSingleton<IKubernetesSessionProvisioner, KubernetesSessionProvisioner>();
             services.AddScoped<SessionProvisioningProcessor>();
-            services.AddHostedService<SessionProvisioningWorker>();
 
             return services;
         }
