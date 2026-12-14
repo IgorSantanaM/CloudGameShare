@@ -21,7 +21,9 @@
   <Folder Name="/Services/CloudGameShare.Catalog/4.Infra/4-1.Infra.Data/">
     <Project Path="src/Services/CatalogService/CloudGameShare.Catalog.Infra.Data/CloudGameShare.Catalog.Infra.Data.csproj" Id="23d306b3-e192-4513-ab54-9217011f3dc8" />
   </Folder>
-  <Folder Name="/Services/CloudGameShare.Catalog/4.Infra/4-2.Infra.Services/" />
+  <Folder Name="/Services/CloudGameShare.Catalog/4.Infra/4-2.Infra.Services/">
+    <Project Path="src/Services/CatalogService/CloudGameShare.Catalog.Infra.Services/CloudGameShare.Catalog.Infra.Services.csproj" />
+  </Folder>
   <Folder Name="/Services/CloudGameShare.Catalog/4.Infra/4-3.Infra.Messaging/" />
   <Folder Name="/Services/CloudGameShare.Catalog/4.Infra/4-4.Infra.CrossCutting/" />
   <Folder Name="/Contracts/">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { ChangeEvent, SubmitEvent } from 'react'
 import controllerArt from './assets/arcade-controller.png'
 import defaultCover from './assets/default-game-cover.png'
 import { createGame, getCatalog, updateGame } from './catalogApi'
@@ -154,7 +154,7 @@ function App() {
     setSessionGame(game)
   }
 
-  async function addGame(event: FormEvent<HTMLFormElement>) {
+  async function addGame(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isSaving) return
 
