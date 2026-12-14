@@ -12,8 +12,11 @@ public sealed class SessionProvisioningProcessor(
     public async Task ProcessAsync(GameSession session, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
+
         var token = timeout.Token;
+
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
         if (session.Status is SessionStatus.Ended or SessionStatus.Failed)
