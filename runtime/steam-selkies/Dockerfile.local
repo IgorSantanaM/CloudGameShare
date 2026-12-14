@@ -1,0 +1,6 @@
+# Reuse the Steam client already installed in the local dev image.
+FROM cloudgameshare/steam-selkies:dev
+USER 0
+COPY --chmod=644 session-runtime.py /usr/local/lib/cloudgameshare/session-runtime.py
+COPY --chown=1000:1000 --chmod=755 run /etc/service/cloudgameshare/run
+USER 1000:1000

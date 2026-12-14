@@ -10,6 +10,16 @@ internal sealed class GamingSessionRepository(
 {
     private static readonly FilterDefinitionBuilder<GameSession> Filter = Builders<GameSession>.Filter;
 
+    public async Task<GameSession?> GetActiveByGameAsync(Guid gameId, string ownerId, DateTime now, CancellationToken cancellationToken)
+        => await sessions.Find(session => session.GameId == gameId && session.OwnerId == ownerId
+                && session.ExpiresAtUtc > now
+                && (session.Status == SessionStatus.Ready
+                    || (session.Status == SessionStatus.Pending || session.Status == SessionStatus.Provisioning)
+                        && session.ProvisionByUtc > now))
+            // Among eligible states, Ready sorts before Provisioning and Pending.
+            .SortByDescending(session => session.Status).ThenByDescending(session => session.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<GameSession?> GetByIdAsync(Guid id, string ownerId, CancellationToken cancellationToken)
     {
         var filter = Filter.Eq(session => session.Id, id) & Filter.Eq(session => session.OwnerId, ownerId);
@@ -61,7 +71,9 @@ internal sealed class GamingSessionRepository(
     }
 
     public Task<GameSession?> ClaimNextAsync(DateTime now, TimeSpan leaseDuration, CancellationToken cancellationToken)
-        => ClaimAsync(Due(now), now, leaseDuration, cancellationToken);
+        // MassTransit starts new sessions. Reconciliation only takes pending sessions once their deadline expires.
+        => ClaimAsync(Due(now) & (Filter.Ne(session => session.Status, SessionStatus.Pending)
+            | Filter.Lte(session => session.ProvisionByUtc, now)), now, leaseDuration, cancellationToken);
 
     public Task<GameSession?> ClaimAsync(Guid id, string ownerId, DateTime now, TimeSpan leaseDuration, CancellationToken cancellationToken)
         => ClaimAsync(Due(now) & Filter.Eq(session => session.Id, id) & Filter.Eq(session => session.OwnerId, ownerId),

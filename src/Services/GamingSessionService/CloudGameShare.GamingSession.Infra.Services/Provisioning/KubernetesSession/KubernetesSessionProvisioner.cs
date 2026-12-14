@@ -14,6 +14,7 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
     private const string SessionLabel = "cloudgameshare.io/session-id";
     private const string ManagedByLabel = "app.kubernetes.io/managed-by";
     private const string PlayerStorageAnnotation = "cloudgameshare.io/player-game-storage";
+    private const string PlayerHomeLabel = "cloudgameshare.io/player-home";
     private const string Manager = "cloudgameshare-session";
 
     public async Task<PodState> ObserveAsync(GameSession session, CancellationToken cancellationToken)
@@ -107,7 +108,7 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
                 Spec = new V1PersistentVolumeClaimSpec
                 {
                     StorageClassName = options.PlayerStorageClass,
-                    AccessModes = ["ReadWriteOncePod"],
+                    AccessModes = [options.PlayerStorageAccessMode],
                     Resources = new V1VolumeResourceRequirements
                     {
                         Requests = new Dictionary<string, ResourceQuantity>
@@ -133,7 +134,7 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
         if (claim.Metadata?.DeletionTimestamp is not null
             || claim.Metadata?.Annotations?.TryGetValue(PlayerStorageAnnotation, out var ownerKey) != true
             || ownerKey != storageKey
-            || claim.Spec?.AccessModes?.Contains("ReadWriteOncePod") != true)
+            || claim.Spec?.AccessModes?.Contains(options.PlayerStorageAccessMode) != true)
             throw new InvalidOperationException($"Player storage claim '{name}' is unavailable.");
 
         return name;
@@ -142,11 +143,12 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
     private V1Pod CreatePod(GameSession session, string? playerClaim)
     {
         var game = session.LaunchSpec;
+        var ephemeralStorageGiB = (long)game.StorageGb + options.RuntimeStorageOverheadGiB;
         var resources = new Dictionary<string, ResourceQuantity>
         {
             ["cpu"] = new(game.CpuCores.ToString(CultureInfo.InvariantCulture)),
             ["memory"] = new(FormattableString.Invariant($"{game.MemoryGb}Gi")),
-            ["ephemeral-storage"] = new(FormattableString.Invariant($"{game.StorageGb}Gi")),
+            ["ephemeral-storage"] = new(FormattableString.Invariant($"{ephemeralStorageGiB}Gi")),
             [options.GpuResourceName] = new(game.GpuCount.ToString(CultureInfo.InvariantCulture))
         };
         var environment = new List<V1EnvVar>
@@ -155,6 +157,7 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
             new() { Name = "STEAM_APP_ID", Value = game.SteamAppId },
             new() { Name = "GAME_RUNTIME", Value = game.Runtime == SessionRuntime.Proton ? "proton" : "linux-native" },
             new() { Name = "SELKIES_BASIC_AUTH_USER", Value = "ubuntu" },
+            new() { Name = "SELKIES_ENABLE_HTTPS", Value = options.SelkiesEnableHttps ? "true" : "false" },
             CreateSelkiesPassword()
         };
         if (game.ProtonVersion is { } protonVersion)
@@ -168,6 +171,23 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
         {
             new() { Name = "shared-memory", MountPath = "/dev/shm" }
         };
+        if (!string.IsNullOrWhiteSpace(options.WslDxcoreLibraryPath))
+        {
+            volumes.Add(new V1Volume
+            {
+                Name = "wsl-dxcore",
+                HostPath = new V1HostPathVolumeSource { Path = options.WslDxcoreLibraryPath, Type = "File" }
+            });
+            mounts.Add(new V1VolumeMount
+            {
+                Name = "wsl-dxcore", MountPath = "/usr/lib/wsl/lib/libdxcore.so", ReadOnlyProperty = true
+            });
+            environment.Add(new V1EnvVar
+            {
+                Name = "LD_LIBRARY_PATH",
+                Value = "/usr/lib/wsl/lib:/usr/local/cuda/lib64:/usr/local/nvidia/lib:/usr/local/nvidia/lib64"
+            });
+        }
         if (playerClaim is not null)
         {
             AddClaim("player-home", playerClaim, "/home/ubuntu", readOnly: false);
@@ -177,6 +197,13 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
         if (!string.IsNullOrWhiteSpace(options.GameLibraryClaim))
             AddClaim("game-library", options.GameLibraryClaim, "/steam-library", readOnly: true);
 
+        var labels = new Dictionary<string, string>
+        {
+            [SessionLabel] = session.Id.ToString("N"), [ManagedByLabel] = Manager
+        };
+        if (playerClaim is not null)
+            labels[PlayerHomeLabel] = playerClaim;
+
         return new V1Pod
         {
             ApiVersion = "v1",
@@ -184,13 +211,32 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
             Metadata = new V1ObjectMeta
             {
                 Name = PodName(session.Id),
-                Labels = new Dictionary<string, string> { [SessionLabel] = session.Id.ToString("N"), [ManagedByLabel] = Manager }
+                Labels = labels
             },
             Spec = new V1PodSpec
             {
                 RestartPolicy = "Never",
                 ActiveDeadlineSeconds = options.SessionLifetimeSeconds,
                 AutomountServiceAccountToken = false,
+                Affinity = playerClaim is not null && options.PlayerStorageAccessMode == "ReadWriteOnce"
+                    ? new V1Affinity
+                    {
+                        PodAntiAffinity = new V1PodAntiAffinity
+                        {
+                            RequiredDuringSchedulingIgnoredDuringExecution =
+                            [
+                                new V1PodAffinityTerm
+                                {
+                                    TopologyKey = "kubernetes.io/hostname",
+                                    LabelSelector = new V1LabelSelector
+                                    {
+                                        MatchLabels = new Dictionary<string, string> { [PlayerHomeLabel] = playerClaim }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                    : null,
                 SecurityContext = playerClaim is null ? null : new V1PodSecurityContext { FsGroup = 1000, FsGroupChangePolicy = "OnRootMismatch" },
                 Volumes = volumes,
                 Containers = [

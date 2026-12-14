@@ -1,10 +1,15 @@
 import os
+import base64
+import json
 import re
 import shutil
 import signal
 import subprocess
 import tempfile
 import time
+import ssl
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -37,7 +42,7 @@ def prepare_library(steamapps, app_id, runtime):
         if not destination.exists() and not destination.is_symlink():
             destination.symlink_to(prefix, target_is_directory=True)
 
-    source = Path("/steam-library/steamapps")
+    source = Path(os.environ.get("STEAM_LIBRARY_DIR", "/steam-library")) / "steamapps"
     manifest_name = f"appmanifest_{app_id}.acf"
     manifest = source / manifest_name
     local_manifest = steamapps / manifest_name
@@ -77,7 +82,7 @@ def prepare_library(steamapps, app_id, runtime):
 
     if not local_manifest.exists():
         with tempfile.TemporaryDirectory(prefix=f".manifest-{app_id}-", dir=steamapps) as work:
-            staged = Path(work) / manifest_namel
+            staged = Path(work) / manifest_name
             shutil.copyfile(manifest, staged)
             staged.rename(local_manifest)
 
@@ -115,8 +120,19 @@ def selkies_responds():
     prefix = os.environ.get("SELKIES_SUBFOLDER", "").strip("/")
     path = f"/{prefix}/api/health" if prefix else "/api/health"
     scheme = "http" if os.environ.get("SELKIES_ENABLE_HTTPS", "true").lower() == "false" else "https"
-    return command_succeeds("curl", "--insecure", "--fail", "--silent", "--max-time", "1",
-                            f"{scheme}://127.0.0.1:{port}{path}")
+    request = urllib.request.Request(f"{scheme}://127.0.0.1:{port}{path}")
+    username = os.environ.get("SELKIES_BASIC_AUTH_USER", "ubuntu")
+    password = os.environ.get("SELKIES_BASIC_AUTH_PASSWORD", "")
+    if password:
+        credentials = base64.b64encode(f"{username}:{password}".encode()).decode()
+        request.add_header("Authorization", f"Basic {credentials}")
+    try:
+        # This checks the container's own loopback endpoint, which may use Selkies' self-signed certificate.
+        context = ssl._create_unverified_context() if scheme == "https" else None
+        with urllib.request.urlopen(request, timeout=1, context=context) as response:
+            return response.status == 200
+    except (OSError, urllib.error.URLError):
+        return False
 
 
 def main():
@@ -144,9 +160,12 @@ def main():
             if self.path != "/ready":
                 self.send_error(404)
                 return
-            ready = game_window_exists(app_id) and selkies_responds()
+            state = {"gameWindow": game_window_exists(app_id), "streaming": selkies_responds()}
+            ready = all(state.values())
             self.send_response(200 if ready else 503)
+            self.send_header("Content-Type", "application/json")
             self.end_headers()
+            self.wfile.write(json.dumps(state).encode())
 
         def log_message(self, format, *args):
             pass

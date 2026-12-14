@@ -1,6 +1,7 @@
 using CloudGameShare.GamingSession.Application.Features.Sessions.Commands.CreateSession;
 using CloudGameShare.GamingSession.Application.Features.Sessions.DTOs;
 using CloudGameShare.GamingSession.Application.Features.Sessions.Queries.GetSessionStatus;
+using CloudGameShare.GamingSession.Application.Features.Sessions.Queries.GetActiveSession;
 using CloudGameShare.GamingSession.Presentation.WebApi.Endpoints.Internal;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -19,6 +20,7 @@ internal sealed class SessionEndpoints : IEndpoint
             .RequireAuthorization("SessionOwner");
 
         group.MapPost("/", CreateAsync);
+        group.MapGet("/active", GetActiveAsync);
 
         group.MapGet("/{id:guid}", GetStatusAsync).WithName(StatusRoute);
     }
@@ -55,6 +57,15 @@ internal sealed class SessionEndpoints : IEndpoint
         var status = await mediator.Send(query, cancellationToken);
 
         return TypedResults.Ok(status);
+    }
+
+    private static async Task<Results<Ok<SessionStatusDto>, NoContent>> GetActiveAsync(
+        [FromQuery] Guid gameId, [FromServices] IMediator mediator, HttpContext context, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        var ownerId = context.User.FindFirst("sub")!.Value;
+        var session = await mediator.Send(new GetActiveSessionQuery(ownerId, gameId), cancellationToken);
+        return session is null ? TypedResults.NoContent() : TypedResults.Ok(session);
     }
 
     private sealed record CreateSessionRequest(Guid GameId);
