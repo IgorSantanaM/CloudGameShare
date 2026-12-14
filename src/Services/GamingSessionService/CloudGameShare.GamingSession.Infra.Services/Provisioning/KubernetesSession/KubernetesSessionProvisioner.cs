@@ -9,13 +9,13 @@ using k8s.Models;
 
 namespace CloudGameShare.GamingSession.Infra.Services.Provisioning.KubernetesSession;
 
-internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, ProvisioningOptions options) : IKubernetesSessionProvisioner
+internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, ProvisioningOptions options, KubernetesSessionRouter router) : IKubernetesSessionProvisioner
 {
-    private const string SessionLabel = "cloudgameshare.io/session-id";
-    private const string ManagedByLabel = "app.kubernetes.io/managed-by";
+    private const string SessionLabel = SessionResources.SessionLabel;
+    private const string ManagedByLabel = SessionResources.ManagedByLabel;
     private const string PlayerStorageAnnotation = "cloudgameshare.io/player-game-storage";
     private const string PlayerHomeLabel = "cloudgameshare.io/player-home";
-    private const string Manager = "cloudgameshare-session";
+    private const string Manager = SessionResources.Manager;
 
     public async Task<PodState> ObserveAsync(GameSession session, CancellationToken cancellationToken)
     {
@@ -43,6 +43,8 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
         if (!OwnsPod(pod, session.Id))
             return PodState.NameConflict;
 
+        await router.EnsureAsync(session.Id, pod, cancellationToken);
+
         return pod.Status?.Phase switch
         {
             "Failed" => PodState.Failed,
@@ -55,6 +57,8 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
+        // Clean up partial routes even if the pod has already been removed.
+        await router.DeleteAsync(id, cancellationToken);
         var pod = await ReadAsync(id, cancellationToken);
         if (pod is null || !OwnsPod(pod, id))
             return;
@@ -305,10 +309,8 @@ internal sealed class KubernetesSessionProvisioner(IKubernetes kubernetes, Provi
             : new V1SeccompProfile { Type = "Localhost", LocalhostProfile = options.SeccompLocalhostProfile };
     }
 
-    private static string PodName(Guid id) => $"game-{id:N}";
+    private static string PodName(Guid id) => SessionResources.Name(id);
 
     private static bool OwnsPod(V1Pod pod, Guid id)
-        => pod.Metadata?.Labels is { } labels
-            && labels.TryGetValue(ManagedByLabel, out var manager) && manager == Manager
-            && labels.TryGetValue(SessionLabel, out var sessionId) && sessionId == id.ToString("N");
+        => SessionResources.Owns(pod.Metadata, id);
 }

@@ -6,9 +6,11 @@ namespace CloudGameShare.GamingSession.Infra.Services.Provisioning;
 internal sealed class SessionConnectionProvider : ISessionConnectionProvider
 {
     private readonly SessionConnectionRoute[] routes;
+    private readonly SessionRoutingOptions routing;
 
-    public SessionConnectionProvider(SessionConnectionRoute[] routes)
+    public SessionConnectionProvider(SessionConnectionRoute[] routes, SessionRoutingOptions routing)
     {
+        this.routing = routing;
         this.routes = routes.Where(route => !string.IsNullOrWhiteSpace(route.UrlTemplate)).ToArray();
         foreach (var route in this.routes)
         {
@@ -24,6 +26,8 @@ internal sealed class SessionConnectionProvider : ISessionConnectionProvider
     {
         if (session.Status != SessionStatus.Ready)
             return null;
+        if (routing.Enabled)
+            return routing.GetPublicUri(session.Id).AbsoluteUri;
         var route = routes.FirstOrDefault(route =>
             (string.IsNullOrWhiteSpace(route.OwnerId) || route.OwnerId == session.OwnerId)
             && (route.GameId is null || route.GameId == session.GameId));

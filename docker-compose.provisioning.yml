@@ -13,12 +13,13 @@ services:
       Provisioning__PlayerStorageGiB: "${PLAYER_STORAGE_GIB:-}"
       Provisioning__PlayerStorageAccessMode: "${PLAYER_STORAGE_ACCESS_MODE:-ReadWriteOncePod}"
       Provisioning__SelkiesPasswordSecret: "${SELKIES_PASSWORD_SECRET:-}"
-      Provisioning__SelkiesEnableHttps: "${SELKIES_ENABLE_HTTPS:-true}"
+      Provisioning__SelkiesEnableHttps: "${SELKIES_ENABLE_HTTPS:-false}"
       Provisioning__TimeoutSeconds: "${PROVISIONING_TIMEOUT_SECONDS:-600}"
       Provisioning__AllowUnconfinedSeccomp: "${ALLOW_UNCONFINED_SECCOMP:-false}"
-      SessionConnections__Routes__0__OwnerId: "${SESSION_DESKTOP_OWNER_ID:-}"
-      SessionConnections__Routes__0__GameId: "${SESSION_DESKTOP_GAME_ID:-}"
-      SessionConnections__Routes__0__UrlTemplate: "${SESSION_DESKTOP_URL_TEMPLATE:-}"
+      SessionRouting__Enabled: "true"
+      SessionRouting__PublicBaseUrl: "${SESSION_ROUTING_BASE_URL:-http://sessions.localhost:18082}"
+      SessionRouting__IngressClassName: "${SESSION_INGRESS_CLASS:-traefik}"
+      SessionRouting__TlsSecretName: "${SESSION_TLS_SECRET:-}"
     volumes:
       - type: bind
         source: "${KUBE_CONFIG_PATH:?Set KUBE_CONFIG_PATH to a self-contained kubeconfig reachable from Docker}"
