@@ -6,6 +6,19 @@ services:
       Provisioning__KubeContext: "${KUBE_CONTEXT:?Set KUBE_CONTEXT to the target Kubernetes context}"
       Provisioning__KubeConfigPath: /app/kube/config
       Provisioning__Namespace: "${GAME_NAMESPACE:-default}"
+      Provisioning__WslDxcoreLibraryPath: "${WSL_DXCORE_LIBRARY_PATH:-}"
+      Provisioning__RuntimeStorageOverheadGiB: "${RUNTIME_STORAGE_OVERHEAD_GIB:-8}"
+      Provisioning__GameLibraryClaim: "${GAME_LIBRARY_CLAIM:-}"
+      Provisioning__PlayerStorageClass: "${PLAYER_STORAGE_CLASS:-}"
+      Provisioning__PlayerStorageGiB: "${PLAYER_STORAGE_GIB:-}"
+      Provisioning__PlayerStorageAccessMode: "${PLAYER_STORAGE_ACCESS_MODE:-ReadWriteOncePod}"
+      Provisioning__SelkiesPasswordSecret: "${SELKIES_PASSWORD_SECRET:-}"
+      Provisioning__SelkiesEnableHttps: "${SELKIES_ENABLE_HTTPS:-true}"
+      Provisioning__TimeoutSeconds: "${PROVISIONING_TIMEOUT_SECONDS:-600}"
+      Provisioning__AllowUnconfinedSeccomp: "${ALLOW_UNCONFINED_SECCOMP:-false}"
+      SessionConnections__Routes__0__OwnerId: "${SESSION_DESKTOP_OWNER_ID:-}"
+      SessionConnections__Routes__0__GameId: "${SESSION_DESKTOP_GAME_ID:-}"
+      SessionConnections__Routes__0__UrlTemplate: "${SESSION_DESKTOP_URL_TEMPLATE:-}"
     volumes:
       - type: bind
         source: "${KUBE_CONFIG_PATH:?Set KUBE_CONFIG_PATH to a self-contained kubeconfig reachable from Docker}"

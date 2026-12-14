@@ -10,7 +10,8 @@ public sealed record SessionStatusDto(
     DateTime ExpiresAtUtc,
     DateTime? ReadyAtUtc,
     DateTime? EndedAtUtc,
-    string? FailureReason)
+    string? FailureReason,
+    string? ConnectionUrl = null)
 {
     internal static SessionStatusDto From(GameSession session)
         => new(session.Id, session.GameId, session.Status, session.CreatedAtUtc, session.ExpiresAtUtc,

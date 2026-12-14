@@ -2,13 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { requestApi } from './catalogApi'
 import type { CatalogGame } from './catalogApi'
 import { isPlaybackBlocked, usePlaybackBlocked } from './playback'
-
-type Session = {
-  id: string
-  status: 'Pending' | 'Provisioning' | 'Ready' | 'Failed' | 'Ended'
-  expiresAtUtc: string
-  failureReason: string | null
-}
+import { getDesktopUrl, startOrResumeSession } from './sessionApi'
+import type { Session } from './sessionApi'
 
 export default function SessionPanel({ game, onDismiss }: { game: CatalogGame; onDismiss: () => void }) {
   const blocked = usePlaybackBlocked()
@@ -19,6 +14,7 @@ export default function SessionPanel({ game, onDismiss }: { game: CatalogGame; o
   const requestKey = useRef(crypto.randomUUID())
   const pendingRequest = useRef(false)
   const started = useRef(false)
+  const openedSession = useRef<string | null>(null)
   const panel = useRef<HTMLElement>(null)
 
   async function start() {
@@ -27,12 +23,7 @@ export default function SessionPanel({ game, onDismiss }: { game: CatalogGame; o
     setCreating(true)
     setError('')
     try {
-      const response = await requestApi('/api/gaming/sessions/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestKey.current },
-        body: JSON.stringify({ gameId: game.id }),
-      })
-      setSession(await response.json())
+      setSession(await startOrResumeSession(game.id, requestKey.current))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to start the session.')
     } finally {
@@ -73,22 +64,30 @@ export default function SessionPanel({ game, onDismiss }: { game: CatalogGame; o
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [sessionId, status, pollVersion])
 
-  const canDismiss = session?.status === 'Failed' || session?.status === 'Ended'
+  const connectionUrl = getDesktopUrl(session?.connectionUrl)
+  useEffect(() => {
+    if (blocked || status !== 'Ready' || !sessionId || !connectionUrl || openedSession.current === sessionId) return
+    openedSession.current = sessionId
+    window.location.assign(connectionUrl)
+  }, [blocked, status, sessionId, connectionUrl])
+
+  const canDismiss = session?.status === 'Ready' || session?.status === 'Failed' || session?.status === 'Ended'
   return (
     <section ref={panel} tabIndex={-1} className="session-panel" aria-labelledby="session-title">
       <h2 id="session-title">Session · {game.name}</h2>
       <div role="status" aria-live="polite">
         {creating && <p>Requesting your gaming session…</p>}
         {session && <p>Status · <strong>{session.status}</strong></p>}
-        {session?.status === 'Ready' && <p>Your session is ready. The server does not yet provide a streaming connection.</p>}
+        {session?.status === 'Ready' && <p>{connectionUrl ? 'Your session is ready. Opening your game…' : 'Your session is ready, but its desktop address has not been configured.'}</p>}
         {session?.failureReason && <p>{session.failureReason}</p>}
         {session && <p>Expires {new Date(session.expiresAtUtc).toLocaleString()}</p>}
       </div>
       {blocked && <p>Mobile gameplay is currently unsupported. Browse and manage games here, then play on a desktop.</p>}
       {error && <p role="alert">{error}</p>}
       <div className="card-actions">
+        {session?.status === 'Ready' && connectionUrl && !blocked && <a className="button button-pink" href={connectionUrl}>Open game</a>}
         {error && <button className="button button-cream" disabled={creating || (!session && blocked)} onClick={() => session ? setPollVersion((value) => value + 1) : void start()}>Retry {session ? 'status' : 'session request'}</button>}
-        {canDismiss && <button className="button button-cream" onClick={onDismiss}>Dismiss session</button>}
+        {canDismiss && <button className="button button-cream" onClick={onDismiss}>Back to catalog</button>}
       </div>
     </section>
   )

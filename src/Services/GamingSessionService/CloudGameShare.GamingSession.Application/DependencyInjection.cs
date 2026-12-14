@@ -1,5 +1,6 @@
 using CloudGameShare.GamingSession.Application.Features.Sessions.Commands.CreateSession;
 using CloudGameShare.GamingSession.Application.Features.Sessions.Queries.GetSessionStatus;
+using CloudGameShare.GamingSession.Application.Features.Sessions.Queries.GetActiveSession;
 using CloudGameShare.GamingSession.Application.Features.Sessions.Validators;
 using FluentValidation;
 using MediatR;
@@ -14,6 +15,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IValidator<CreateSessionCommand>, CreateSessionCommandValidator>();
         services.AddScoped<IValidator<GetSessionStatusQuery>, GetSessionStatusQueryValidator>();
+        services.AddScoped<IValidator<GetActiveSessionQuery>, GetActiveSessionQueryValidator>();
 
         return services.AddMediatR(configuration =>
         {

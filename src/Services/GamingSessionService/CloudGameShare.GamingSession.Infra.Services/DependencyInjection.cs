@@ -26,6 +26,8 @@ public static class DependencyInjection
             services.AddGrpcClient<CatalogSessions.CatalogSessionsClient>(options => options.Address = new Uri(catalogAddress));
 
             services.AddScoped<ICatalogSessionClient, GrpcCatalogSessionClient>();
+            services.AddSingleton<ISessionConnectionProvider>(new SessionConnectionProvider(
+                configuration.GetSection("SessionConnections:Routes").Get<SessionConnectionRoute[]>() ?? []));
 
             var provisioning = configuration.GetSection(ProvisioningOptions.SectionName).Get<ProvisioningOptions>() ?? new ProvisioningOptions();
 
@@ -60,14 +62,24 @@ public static class DependencyInjection
                 || provisioning.PlayerStorageGiB is null && !string.IsNullOrWhiteSpace(provisioning.PlayerStorageClass))
                 throw new ResourceNotConfiguredException("Set Provisioning:PlayerStorageGiB to a positive size to enable player storage.");
 
+            if (provisioning.PlayerStorageAccessMode is not ("ReadWriteOncePod" or "ReadWriteOnce"))
+                throw new ResourceNotConfiguredException("Player storage access mode must be ReadWriteOncePod or ReadWriteOnce.");
+
             if (provisioning.AllowUnconfinedSeccomp && !string.IsNullOrWhiteSpace(provisioning.SeccompLocalhostProfile))
                 throw new ResourceNotConfiguredException("Choose either a local seccomp profile or unconfined seccomp.");
+
+            if (!string.IsNullOrWhiteSpace(provisioning.WslDxcoreLibraryPath) && !provisioning.WslDxcoreLibraryPath.StartsWith('/'))
+                throw new ResourceNotConfiguredException("The WSL DXCore library path must be an absolute path on the Kubernetes node.");
+
+            if (provisioning.RuntimeStorageOverheadGiB < 0)
+                throw new ResourceNotConfiguredException("Runtime storage overhead cannot be negative.");
 
             services.AddSingleton(provisioning);
             services.AddSingleton<IKubernetes>(_ => new Kubernetes(CreateKubeConfig(provisioning)));
 
             services.AddSingleton<IKubernetesSessionProvisioner, KubernetesSessionProvisioner>();
             services.AddScoped<SessionProvisioningProcessor>();
+            services.AddHostedService<SessionReconciliationWorker>();
 
             return services;
         }
