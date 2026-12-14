@@ -20,8 +20,14 @@ public sealed class GameSession : Entity<Guid>
     public DateTime? LeaseUntilUtc { get; private set; }
     public DateTime? NextActionAtUtc { get; private set; }
 
+    private GameSession()
+    {
+        OwnerId = null!;
+        LaunchSpec = null!;
+    }
+
     public GameSession(string ownerId, Guid gameId, SessionLaunchSpec launchSpec, DateTime createdAtUtc,
-        DateTime provisionByUtc, DateTime expiresAtUtc)
+        DateTime provisionByUtc, DateTime expiresAtUtc, Guid? id = null)
     {
         if(string.IsNullOrEmpty(ownerId)) 
             throw new DomainException("Owner ID cannot be null.");
@@ -40,6 +46,10 @@ public sealed class GameSession : Entity<Guid>
 
         if(expiresAtUtc == default)
             throw new DomainException("ExpiresAtUtc cannot be default.");
+
+        Id = id ?? Guid.NewGuid();
+        if (Id == Guid.Empty)
+            throw new DomainException("Session ID cannot be empty.");
 
         OwnerId = ownerId;
         GameId = gameId;

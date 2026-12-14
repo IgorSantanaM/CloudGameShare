@@ -27,7 +27,7 @@ public static class DependencyInjection
         services.AddSingleton(provider => provider.GetRequiredService<IMongoDatabase>()
             .GetCollection<GameSession>("gaming_sessions").WithWriteConcern(WriteConcern.WMajority));
 
-        services.AddSingleton<IGamingSessionRepository, GamingSessionRepository>();
+        services.AddScoped<IGamingSessionRepository, GamingSessionRepository>();
 
         return services;
     }

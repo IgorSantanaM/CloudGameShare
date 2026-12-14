@@ -17,32 +17,83 @@ services:
     networks:
       - cloudgameshare-network
 
+  mongodb-keyfile:
+    image: mongo:7.0.4
+    user: root
+    entrypoint: ["bash", "-ec"]
+    command:
+      - 'if [ ! -s /keys/keyfile ]; then head -c 756 /dev/urandom | base64 > /keys/keyfile; fi; chmod 400 /keys/keyfile; chown mongodb:mongodb /keys/keyfile'
+    volumes:
+      - mongodb-keyfile:/keys
+    networks:
+      - cloudgameshare-network
+
   gaming-mongodb:
     image: mongo:7.0.4
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/keys/keyfile"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:-gameshare123}"
     volumes:
       - gaming-mongodb-data:/data/db
+      - mongodb-keyfile:/keys:ro
+    depends_on:
+      mongodb-keyfile:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)"]
+      test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'"]
       interval: 5s
       timeout: 5s
       retries: 12
     networks:
       - cloudgameshare-network
   
+  mongodb-init:
+    image: mongo:7.0.4
+    environment:
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:-gameshare123}"
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        for attempt in {1..60}; do
+          if mongosh --host gaming-mongodb -u root -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --quiet --eval 'try { rs.status() } catch (e) { if (e.code === 94) rs.initiate({_id:"rs0", members:[{_id:0, host:"gaming-mongodb:27017"}]}); else throw e; }'; then exit 0; fi
+          sleep 2
+        done
+        exit 1
+    depends_on:
+      gaming-mongodb:
+        condition: service_started
+    networks:
+      - cloudgameshare-network
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - cloudgameshare-network
+
   rabbitmq:
     image: rabbitmq:3.12.2-management-alpine
-    container_name: rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_DEFAULT_USER: gameshare
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:-gameshare123}"
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     networks:
       - cloudgameshare-network
   
@@ -84,7 +135,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
-      ConnectionStrings__GamingSessions: "mongodb://root:${MONGO_PASSWORD:-gameshare123}@gaming-mongodb:27017/?authSource=admin&serverSelectionTimeoutMS=5000"
+      ConnectionStrings__GamingSessions: "mongodb://root:${MONGO_PASSWORD:-gameshare123}@gaming-mongodb:27017/?authSource=admin&replicaSet=rs0&serverSelectionTimeoutMS=5000"
+      ConnectionStrings__Redis: "redis:6379,abortConnect=false"
+      ConnectionStrings__RabbitMQ: "amqp://gameshare:${RABBITMQ_PASSWORD:-gameshare123}@rabbitmq:5672/"
       MongoDBSettings__DatabaseName: cloudgameshare_sessions
       Catalog__GrpcAddress: http://catalog-api:8082
       Authentication__DevelopmentUserId: compose-player
@@ -93,6 +146,12 @@ services:
       - "127.0.0.1:${GAMING_SESSION_PORT:-5003}:8080"
     depends_on:
       gaming-mongodb:
+        condition: service_healthy
+      mongodb-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       cloudgameshare.catalog.presentation.webapi:
         condition: service_healthy
@@ -130,6 +189,9 @@ services:
 volumes:
   catalog-postgres-data:
   gaming-mongodb-data:
+  mongodb-keyfile:
+  rabbitmq_data:
+  redis-data:
 
 networks:
   cloudgameshare-network:

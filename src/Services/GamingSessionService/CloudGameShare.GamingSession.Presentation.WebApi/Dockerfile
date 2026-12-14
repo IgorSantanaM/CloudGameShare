@@ -17,6 +17,7 @@ COPY ["src/Services/GamingSessionService/CloudGameShare.GamingSession.Domain/Clo
 COPY ["src/Services/GamingSessionService/CloudGameShare.GamingSession.Infra.Data/CloudGameShare.GamingSession.Infra.Data.csproj", "src/Services/GamingSessionService/CloudGameShare.GamingSession.Infra.Data/"]
 COPY ["src/Services/GamingSessionService/CloudGameShare.GamingSession.Infra.Services/CloudGameShare.GamingSession.Infra.Services.csproj", "src/Services/GamingSessionService/CloudGameShare.GamingSession.Infra.Services/"]
 COPY ["src/Contracts/CloudGameShare.Catalog.Contracts/CloudGameShare.Catalog.Contracts.csproj", "src/Contracts/CloudGameShare.Catalog.Contracts/"]
+COPY ["src/BuildingBlocks/CloudGameShare.BuildingBlocks.Domain/CloudGameShare.BuildingBlocks.Domain.csproj", "src/BuildingBlocks/CloudGameShare.BuildingBlocks.Domain/"]
 
 RUN --mount=type=cache,id=cloudgameshare-nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet restore "./src/Services/GamingSessionService/CloudGameShare.GamingSession.Presentation.WebApi/CloudGameShare.GamingSession.Presentation.WebApi.csproj"

@@ -1,0 +1,13 @@
+services:
+  cloudgameshare.gamingsession.presentation.webapi:
+    environment:
+      Provisioning__Enabled: "true"
+      Provisioning__Image: "${GAME_RUNTIME_IMAGE:-cloudgameshare/steam-selkies:dev}"
+      Provisioning__KubeContext: "${KUBE_CONTEXT:?Set KUBE_CONTEXT to the target Kubernetes context}"
+      Provisioning__KubeConfigPath: /app/kube/config
+      Provisioning__Namespace: "${GAME_NAMESPACE:-default}"
+    volumes:
+      - type: bind
+        source: "${KUBE_CONFIG_PATH:?Set KUBE_CONFIG_PATH to a self-contained kubeconfig reachable from Docker}"
+        target: /app/kube/config
+        read_only: true
