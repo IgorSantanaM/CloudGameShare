@@ -128,6 +128,11 @@ public sealed class SessionFlowTests
         public int Completions { get; private set; }
         public Task<GameSession?> GetByIdAsync(Guid id, string ownerId, CancellationToken cancellationToken)
             => Task.FromResult(Sessions.Find(session => session.Id == id && session.OwnerId == ownerId));
+        public Task<GameSession?> GetActiveByGameAsync(Guid gameId, string ownerId, DateTime now, CancellationToken cancellationToken)
+            => Task.FromResult(Sessions.Where(session => session.GameId == gameId && session.OwnerId == ownerId
+                && session.ExpiresAtUtc > now && (session.Status == SessionStatus.Ready
+                    || session.Status is SessionStatus.Pending or SessionStatus.Provisioning && session.ProvisionByUtc > now))
+                .OrderByDescending(session => session.Status).ThenByDescending(session => session.CreatedAtUtc).FirstOrDefault());
         public Task<GameSession> AddAsync(GameSession session, CancellationToken cancellationToken) { Sessions.Add(session); return Task.FromResult(session); }
         public Task<GameSession?> ClaimNextAsync(DateTime now, TimeSpan leaseDuration, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<GameSession?> ClaimAsync(Guid id, string ownerId, DateTime now, TimeSpan leaseDuration, CancellationToken cancellationToken) => throw new NotSupportedException();

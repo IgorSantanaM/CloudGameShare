@@ -26,8 +26,11 @@ public static class DependencyInjection
             services.AddGrpcClient<CatalogSessions.CatalogSessionsClient>(options => options.Address = new Uri(catalogAddress));
 
             services.AddScoped<ICatalogSessionClient, GrpcCatalogSessionClient>();
+            var routing = configuration.GetSection("SessionRouting").Get<SessionRoutingOptions>() ?? new SessionRoutingOptions();
+            routing.Validate();
+            services.AddSingleton(routing);
             services.AddSingleton<ISessionConnectionProvider>(new SessionConnectionProvider(
-                configuration.GetSection("SessionConnections:Routes").Get<SessionConnectionRoute[]>() ?? []));
+                configuration.GetSection("SessionConnections:Routes").Get<SessionConnectionRoute[]>() ?? [], routing));
 
             var provisioning = configuration.GetSection(ProvisioningOptions.SectionName).Get<ProvisioningOptions>() ?? new ProvisioningOptions();
 
@@ -50,6 +53,9 @@ public static class DependencyInjection
 
             if (!enabled)
                 return services;
+
+            if (routing.Enabled && provisioning.SelkiesEnableHttps)
+                throw new InvalidOperationException("Session routing terminates TLS at the ingress. Set Provisioning:SelkiesEnableHttps=false for its HTTP upstream.");
 
             if (string.IsNullOrWhiteSpace(provisioning.Image))
                 provisioning.Image = ProvisioningOptions.DefaultImage;
@@ -78,6 +84,7 @@ public static class DependencyInjection
             services.AddSingleton<IKubernetes>(_ => new Kubernetes(CreateKubeConfig(provisioning)));
 
             services.AddSingleton<IKubernetesSessionProvisioner, KubernetesSessionProvisioner>();
+            services.AddSingleton<KubernetesSessionRouter>();
             services.AddScoped<SessionProvisioningProcessor>();
             services.AddHostedService<SessionReconciliationWorker>();
 
